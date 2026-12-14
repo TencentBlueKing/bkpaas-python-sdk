@@ -81,7 +81,7 @@ env:
 
 ## 同步应用的租户配置
 
-以下镜像示例使用 apigw-manager **5.0.3**。旧版 **3.1.1** 不支持此租户配置，需先升级基础镜像；使用自定义镜像时，需要更新其 Dockerfile 中的基础镜像并重新构建。
+以下镜像示例使用 apigw-manager **5.0.4**。旧版 **3.1.1** 不支持此租户配置，需先升级基础镜像；使用自定义镜像时，需要更新其 Dockerfile 中的基础镜像并重新构建。
 
 使用全租户应用（`tenant_mode=global`）同步时，需要在同步 Job 的容器环境变量中设置 `BK_APP_TENANT_ID=system`。单租户应用按部署要求配置所属租户 ID。
 
@@ -147,7 +147,7 @@ spec:
     spec:
       containers:
         - name: sync-apigateway
-          image: hub.bktencent.com/blueking/apigw-manager:5.0.3
+          image: hub.bktencent.com/blueking/apigw-manager:5.0.4
           env:
             - name: BK_APIGW_NAME
               value: "bk-demo"
@@ -268,7 +268,7 @@ log_info "done"
 
 ```yaml
 apigatewaySync:
-  image: "hub.bktencent.com/blueking/apigw-manager:5.0.3"
+  image: "hub.bktencent.com/blueking/apigw-manager:5.0.4"
   configMapMounts:
     - name: "sync-apigw-base"
       filePath: "files/support-files/*"
@@ -374,7 +374,7 @@ spec:
 步骤 2. 构建 Dockerfile，参考：
 
 ```Dockerfile
-FROM hub.bktencent.com/blueking/apigw-manager:5.0.3
+FROM hub.bktencent.com/blueking/apigw-manager:5.0.4
 
 COPY support-files /data/
 ```
@@ -431,7 +431,7 @@ docker run --rm \
     -e BK_API_URL_TMPL=<BK_API_URL_TMPL> \
     -e BK_APP_CODE=<BK_APP_CODE> \
     -e BK_APP_SECRET=<BK_APP_SECRET> \
-    hub.bktencent.com/blueking/apigw-manager:5.0.3
+    hub.bktencent.com/blueking/apigw-manager:5.0.4
 ```
 
 ## 支持同步指令
