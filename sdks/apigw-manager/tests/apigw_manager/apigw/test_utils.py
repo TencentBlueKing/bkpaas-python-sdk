@@ -162,6 +162,20 @@ class TestZipArchiveFile:
 
 
 class TestVersion:
+    @pytest.mark.parametrize(
+        ("version", "expected"),
+        [
+            ("1.0.0a2", "1.0.0-alpha2"),
+            ("v2.0.0-beta.1", "2.0.0-beta1"),
+            ("1!3.0.0rc2.post0.dev0+build.1", "1!3.0.0-rc2.post0.dev0+build.1"),
+        ],
+    )
+    def test_release_version_format(self, version, expected):
+        parsed = parse_version(version)
+
+        assert str(parsed) == expected
+        assert parsed.public == expected.split("+", 1)[0]
+
     def test_valid_versions(self):
         valid_versions = [
             "1.0.0",
