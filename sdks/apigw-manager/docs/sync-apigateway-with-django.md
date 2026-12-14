@@ -178,6 +178,18 @@ spec:
 bash support-files/bin/sync-apigateway.sh
 ```
 
+## 迁移资源路由
+
+`sync_apigw_resources` 的 `--allow-route-change` 默认关闭。开启后，服务端允许按同名 `operationId` 原地修改请求方法或路径，并保留资源 ID。例如，将 `PUT /orders` 迁移到 `POST /v2/orders` 时，在 `resources.yaml` 中保留原有的 `operationId`，再运行以下命令。
+
+```sh
+python manage.py sync_apigw_resources --gateway-name=bk-demo --file=resources.yaml --allow-route-change
+```
+
+`--delete` 独立控制是否删除文件中未声明的资源，可以与 `--allow-route-change` 一起使用。同步命令会输出实际迁移的资源名及迁移前后的方法和路径，并标记资源需要发版。新路由在发布到相应环境后生效。
+
+先在目标环境部署支持 `allow_route_change` 请求字段和 `data.route_changes` 响应数组的服务端，再使用包含该功能的 apigw-manager 开启开关。同步命令在收到成功响应后检查该数组，字段缺失时命令以错误退出，标准同步脚本随之停止。此时请求已经发出，服务端可能已修改编辑态资源。服务端契约见 [blueking-apigateway#3757](https://github.com/TencentBlueKing/blueking-apigateway/pull/3757)。
+
 ## 支持的 Django Command 列表
 
 ```bash
