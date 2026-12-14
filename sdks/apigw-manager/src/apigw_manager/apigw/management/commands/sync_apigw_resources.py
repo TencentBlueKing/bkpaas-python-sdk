@@ -78,6 +78,8 @@ class Command(SyncCommand):
         route_changes = result.get("route_changes")
         if not isinstance(route_changes, list):
             if allow_route_change:
+                # 服务端可能已修改编辑态资源。保留待发版状态，避免关闭开关重试后漏发。
+                self.ResourceSignatureManager().mark_dirty(configuration.gateway_name)
                 raise ApiResponseError(
                     "Resource sync response is missing a valid route_changes array. "
                     "Deploy a server that supports --allow-route-change in the target environment before enabling it."

@@ -188,7 +188,7 @@ python manage.py sync_apigw_resources --gateway-name=bk-demo --file=resources.ya
 
 `--delete` 独立控制是否删除文件中未声明的资源，可以与 `--allow-route-change` 一起使用。同步命令会输出实际迁移的资源名及迁移前后的方法和路径，并标记资源需要发版。
 
-先在目标环境部署支持 `allow_route_change` 请求字段和 `data.route_changes` 响应数组的服务端，再使用包含该功能的 apigw-manager 开启开关。同步命令在收到成功响应后检查该数组，字段缺失时命令以错误退出，标准同步脚本随之停止。此时请求已经发出，服务端可能已修改编辑态资源。服务端契约见 [blueking-apigateway#3757](https://github.com/TencentBlueKing/blueking-apigateway/pull/3757)。
+先在目标环境部署支持 `allow_route_change` 请求字段和 `data.route_changes` 响应数组的服务端，再使用包含该功能的 apigw-manager 开启开关。同步命令在收到成功响应后检查该数组。若字段缺失，服务端可能已经修改了编辑态资源，SDK 会先标记待发版，再以错误退出。标准同步脚本随之停止。关闭开关重试并成功同步后，后续发版流程会根据该标记创建新资源版本。服务端契约见 [blueking-apigateway#3757](https://github.com/TencentBlueKing/blueking-apigateway/pull/3757)。
 
 开启前请核对以下影响。
 

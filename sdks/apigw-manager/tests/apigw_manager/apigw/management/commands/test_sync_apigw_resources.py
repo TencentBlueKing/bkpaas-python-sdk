@@ -182,25 +182,48 @@ def test_empty_route_changes_keep_signature_state(
     assert "route changed" not in stdout.getvalue()
 
 
-@pytest.mark.parametrize(
-    ("status", "body", "error"),
-    [
-        (200, {"data": {"added": [], "deleted": [], "updated": []}}, "Deploy a server that supports"),
-        (
-            400,
-            {"error": {"code": "INVALID_ARGUMENT", "message": "Target route is already occupied"}},
-            "code: INVALID_ARGUMENT, Target route is already occupied",
-        ),
-    ],
-)
-def test_route_change_error_stops_sync(send, sync_command_args, fake_gateway_name, status, body, error):
-    send.return_value = make_response(body, status)
+def test_missing_route_changes_keeps_resource_version_pending_on_retry(
+    send, sync_command_args, sync_result, saved_signatures, fake_gateway_name
+):
+    signature = saved_signatures.get_signature(fake_gateway_name)
+    send.return_value = make_response({"data": {**sync_result, "deleted": [{"id": 2}]}})
+    stderr = StringIO()
+
+    with pytest.raises(SystemExit) as exc_info:
+        call_command(*sync_command_args, "--delete", "--allow-route-change", stderr=stderr)
+
+    assert exc_info.value.code == 1
+    assert "Deploy a server that supports" in stderr.getvalue()
+
+    send.return_value = make_response({"data": sync_result})
+    call_command(*sync_command_args, "--delete")
+    retry_state = saved_signatures.get(fake_gateway_name)
+
+    existing_version = {"version": "0.0.1"}
+    send.side_effect = [
+        make_response({"data": existing_version}),
+        make_response({"data": [existing_version]}),
+        make_response({"data": {"version": "0.0.1+20261214120000"}}),
+    ]
+    call_command("create_version_and_release_apigw", *sync_command_args[1:], "--no-pub")
+
+    request = send.call_args.args[0]
+    assert request.method == "POST"
+    assert request.url.endswith(f"/api/v2/sync/gateways/{fake_gateway_name}/resource_versions/")
+    assert retry_state == {"signature": signature, "is_dirty": True}
+    assert not saved_signatures.is_dirty(fake_gateway_name)
+
+
+def test_route_change_conflict_stops_sync(send, sync_command_args, fake_gateway_name):
+    send.return_value = make_response(
+        {"error": {"code": "INVALID_ARGUMENT", "message": "Target route is already occupied"}}, status=400
+    )
     stderr = StringIO()
 
     with pytest.raises(SystemExit) as exc_info:
         call_command(*sync_command_args, "--allow-route-change", stderr=stderr)
 
     assert exc_info.value.code == 1
-    assert error in stderr.getvalue()
+    assert "code: INVALID_ARGUMENT, Target route is already occupied" in stderr.getvalue()
     assert ResourceSignatureManager().get(fake_gateway_name) == {}
     send.assert_called_once()
