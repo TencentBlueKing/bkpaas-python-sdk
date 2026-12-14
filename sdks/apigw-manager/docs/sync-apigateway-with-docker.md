@@ -53,7 +53,7 @@ functions.sh 中的 bash 函数：
 
 ## 迁移资源路由
 
-先在目标环境部署支持 `allow_route_change` 和 `data.route_changes` 的服务端，再使用包含该功能的镜像开启开关。配置细节和响应检查见 [迁移资源路由](sync-apigateway-with-django.md#迁移资源路由)。
+先在目标环境部署支持 `allow_route_change` 和 `data.route_changes` 的服务端，再使用包含该功能的镜像开启开关。开启前请核对资源授权、路由冲突及对调用方和后端的影响。详见 [迁移资源路由](sync-apigateway-with-django.md#迁移资源路由)。
 
 使用标准同步脚本时，通过容器环境变量 `SYNC_APIGW_RESOURCES_ARGS` 传入参数。给现有的 `docker run` 命令添加以下选项，即可开启路由迁移并保留脚本默认的删除行为。
 
