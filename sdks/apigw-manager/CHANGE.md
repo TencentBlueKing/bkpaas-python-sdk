@@ -1,5 +1,27 @@
 ## Change logs
 
+### 5.0.4
+
+#### Highlights
+
+- [feat] `sync_apigw_resources` 新增默认关闭的 `--allow-route-change`，支持按同名 `operationId` 原地迁移资源的请求方法或路径，并保留资源 ID。同步命令会输出实际迁移并标记待发版。 [#320](https://github.com/TencentBlueKing/bkpaas-python-sdk/pull/320)
+
+#### Improvements
+
+- [feat] 新增 `BK_APIGW_MANAGER_ENABLE_SSL_VERIFY`，用于配置管理 API 客户端的 HTTPS 证书校验。默认开启，显式设置为 `false` 时关闭。 [#319](https://github.com/TencentBlueKing/bkpaas-python-sdk/pull/319)
+- [feat] `generate_definition_yaml --render` 将 `BK_APIGW_IS_OFFICIAL` 渲染为布尔字段 `apigateway.is_official`。 [#311](https://github.com/TencentBlueKing/bkpaas-python-sdk/pull/311)
+- [docs] 补充单租户和全租户的网关同步配置，并说明镜像 KMS 凭据解密要求 `spec_version: 2`。 [#315](https://github.com/TencentBlueKing/bkpaas-python-sdk/pull/315)
+
+#### Fixes
+
+- [fix] 服务端成功响应缺少 `route_changes` 时，开启路由迁移的同步命令会先标记待发版再退出，避免修正配置并重试后漏建资源版本。 [#320](https://github.com/TencentBlueKing/bkpaas-python-sdk/pull/320)
+- [fix] 兼容新版 `packaging`，保留创建和查询资源版本时使用的 `-alpha`、`-beta`、`-rc` 版本号格式。 [#320](https://github.com/TencentBlueKing/bkpaas-python-sdk/pull/320)
+
+#### Upgrade Guide
+
+- 先在目标环境部署支持 `allow_route_change` 和 `data.route_changes` 的服务端，再开启路由迁移。使用 Docker 标准同步脚本并保留删除行为时，配置 `SYNC_APIGW_RESOURCES_ARGS="--delete --allow-route-change"`。 [服务端 #3757](https://github.com/TencentBlueKing/blueking-apigateway/pull/3757)
+- 使用新版模板同步官方网关前，先部署支持 `apigateway.is_official` 的 Dashboard。读取生成文件的自定义工具应改读 `is_official`。 [Dashboard #3332](https://github.com/TencentBlueKing/blueking-apigateway/pull/3332)
+
 ### 5.0.3
 
 - [feat] 镜像支持通过 `ENABLE_KMS` 开启应用凭据解密：读取环境变量中的私钥和挂载的信封文件，支持选择 `bkapp_id_secret` 下的应用条目，并将解密后的 `app_code` / `app_secret` 用于网关同步和定义模板；关闭 KMS 时保留原有环境变量配置方式

@@ -166,7 +166,7 @@ class SemVersion(_Version):
 
     @property
     def pre(self):
-        pre = self._version.pre
+        pre = super().pre
 
         if not pre:
             return None
@@ -179,6 +179,19 @@ class SemVersion(_Version):
             letter = "beta"
 
         return "-%s" % letter, number
+
+    def __str__(self):
+        # 发布版本使用 -alpha、-beta、-rc。新版 packaging 的 __str__ 不再读取重写的 pre 属性。
+        version = self.base_version
+        if pre := self.pre:
+            version += f"{pre[0]}{pre[1]}"
+        if self.post is not None:
+            version += f".post{self.post}"
+        if self.dev is not None:
+            version += f".dev{self.dev}"
+        if self.local is not None:
+            version += f"+{self.local}"
+        return version
 
 
 def parse_version(version):

@@ -51,6 +51,18 @@ functions.sh 中的 bash 函数：
 - `log_warn`: 打印 warning 日志
 - `log_error`: 打印 error 日志
 
+## 迁移资源路由
+
+先在目标环境部署支持 `allow_route_change` 和 `data.route_changes` 的服务端，再使用包含该功能的镜像开启开关。开启前请核对资源授权、路由冲突及对调用方和后端的影响。详见 [迁移资源路由](sync-apigateway-with-django.md#迁移资源路由)。
+
+使用标准同步脚本时，通过容器环境变量 `SYNC_APIGW_RESOURCES_ARGS` 传入参数。给现有的 `docker run` 命令添加以下选项，即可开启路由迁移并保留脚本默认的删除行为。
+
+```sh
+-e SYNC_APIGW_RESOURCES_ARGS="--delete --allow-route-change"
+```
+
+该变量覆盖脚本的默认参数。只需要迁移时，可以将其设置为 `--allow-route-change`。
+
 ## HTTPS 证书校验配置
 
 apigw-manager 默认校验 API 网关 HTTPS 服务端证书。如果部署环境的证书无法通过校验，可在同步容器中设置环境变量 `BK_APIGW_MANAGER_ENABLE_SSL_VERIFY=false`：
@@ -69,7 +81,7 @@ env:
 
 ## 同步应用的租户配置
 
-以下镜像示例使用 apigw-manager **5.0.3**。旧版 **3.1.1** 不支持此租户配置，需先升级基础镜像；使用自定义镜像时，需要更新其 Dockerfile 中的基础镜像并重新构建。
+以下镜像示例使用 apigw-manager **5.0.4**。旧版 **3.1.1** 不支持此租户配置，需先升级基础镜像；使用自定义镜像时，需要更新其 Dockerfile 中的基础镜像并重新构建。
 
 使用全租户应用（`tenant_mode=global`）同步时，需要在同步 Job 的容器环境变量中设置 `BK_APP_TENANT_ID=system`。单租户应用按部署要求配置所属租户 ID。
 
@@ -135,7 +147,7 @@ spec:
     spec:
       containers:
         - name: sync-apigateway
-          image: hub.bktencent.com/blueking/apigw-manager:5.0.3
+          image: hub.bktencent.com/blueking/apigw-manager:5.0.4
           env:
             - name: BK_APIGW_NAME
               value: "bk-demo"
@@ -256,7 +268,7 @@ log_info "done"
 
 ```yaml
 apigatewaySync:
-  image: "hub.bktencent.com/blueking/apigw-manager:5.0.3"
+  image: "hub.bktencent.com/blueking/apigw-manager:5.0.4"
   configMapMounts:
     - name: "sync-apigw-base"
       filePath: "files/support-files/*"
@@ -362,7 +374,7 @@ spec:
 步骤 2. 构建 Dockerfile，参考：
 
 ```Dockerfile
-FROM hub.bktencent.com/blueking/apigw-manager:5.0.3
+FROM hub.bktencent.com/blueking/apigw-manager:5.0.4
 
 COPY support-files /data/
 ```
@@ -419,7 +431,7 @@ docker run --rm \
     -e BK_API_URL_TMPL=<BK_API_URL_TMPL> \
     -e BK_APP_CODE=<BK_APP_CODE> \
     -e BK_APP_SECRET=<BK_APP_SECRET> \
-    hub.bktencent.com/blueking/apigw-manager:5.0.3
+    hub.bktencent.com/blueking/apigw-manager:5.0.4
 ```
 
 ## 支持同步指令

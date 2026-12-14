@@ -20,6 +20,7 @@ import json
 
 from apigw_manager.apigw.command import SyncCommand
 from apigw_manager.apigw.helper import ResourceSignatureManager
+from apigw_manager.core.exceptions import ApiResponseError
 
 
 class Command(SyncCommand):
@@ -38,20 +39,26 @@ class Command(SyncCommand):
         )
 
         parser.add_argument(
+            "--allow-route-change",
+            action="store_true",
+            help="allow changing the method or path of an existing resource with the same operationId",
+        )
+
+        parser.add_argument(
             "--doc_language",
             type=str,
             default=None,
             help="language for gen api doc: en/zh",
         )
 
-    def _update_signature(self, gateway_name, definition, added, deleted):
+    def _update_signature(self, gateway_name, definition, has_server_changes):
         signature = hashlib.md5(json.dumps(definition, sort_keys=True).encode("utf-8")).hexdigest()
 
         manager = self.ResourceSignatureManager()
         manager.update_signature(gateway_name, signature)
 
-        # 管理端明确报告有资源的增删，可能有人工手动修改的原因，签名不一定能发现问题，所以需要显式标记
-        if added > 0 or deleted > 0:
+        # 服务端报告的资源增删或路由迁移可能发生在本地资源签名未变时。
+        if has_server_changes:
             manager.mark_dirty(gateway_name)
 
     def do(self, manager, definition, configuration, *args, **kwargs):
@@ -63,15 +70,36 @@ class Command(SyncCommand):
         if kwargs["doc_language"]:
             sync_args["doc_language"] = kwargs["doc_language"]
 
-        result = manager.sync_resources_config(**sync_args)
+        allow_route_change = kwargs.get("allow_route_change", False)
+        if allow_route_change:
+            sync_args["allow_route_change"] = True
+
+        result = manager.sync_resources_config(**sync_args) or {}
+        route_changes = result.get("route_changes")
+        if not isinstance(route_changes, list):
+            if allow_route_change:
+                # 服务端可能已修改编辑态资源。保留待发版状态，避免关闭开关重试后漏发。
+                self.ResourceSignatureManager().mark_dirty(configuration.gateway_name)
+                raise ApiResponseError(
+                    "Resource sync response is missing a valid route_changes array. "
+                    "Deploy a server that supports --allow-route-change in the target environment before enabling it."
+                )
+            route_changes = []
 
         added_count = len(result["added"])
         deleted_count = len(result["deleted"])
         updated_count = len(result["updated"])
 
+        has_server_changes = added_count > 0 or deleted_count > 0 or bool(route_changes)
+        self._update_signature(configuration.gateway_name, definition, has_server_changes)
+
         print(
             "API gateway resources synchronization completed, added %s, updated %s, deleted %s"
             % (added_count, updated_count, deleted_count)
         )
-
-        self._update_signature(configuration.gateway_name, definition, added_count, deleted_count)
+        for change in route_changes:
+            self.stdout.write(
+                "API gateway resource route changed: {name}: {old_method} {old_path} -> {new_method} {new_path}".format(
+                    **change
+                )
+            )

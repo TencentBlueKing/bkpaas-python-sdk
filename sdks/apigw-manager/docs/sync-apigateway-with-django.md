@@ -178,6 +178,24 @@ spec:
 bash support-files/bin/sync-apigateway.sh
 ```
 
+## 迁移资源路由
+
+`sync_apigw_resources` 的 `--allow-route-change` 默认关闭。开启后，服务端允许按同名 `operationId` 原地修改请求方法或路径，并保留资源 ID。例如，将 `PUT /orders` 迁移到 `POST /v2/orders` 时，在 `resources.yaml` 中保留原有的 `operationId`，再运行以下命令。
+
+```sh
+python manage.py sync_apigw_resources --gateway-name=bk-demo --file=resources.yaml --allow-route-change
+```
+
+`--delete` 独立控制是否删除文件中未声明的资源，可以与 `--allow-route-change` 一起使用。同步命令会输出实际迁移的资源名及迁移前后的方法和路径，并标记资源需要发版。
+
+先在目标环境部署支持 `allow_route_change` 请求字段和 `data.route_changes` 响应数组的服务端，再使用包含该功能的 apigw-manager 开启开关。同步命令在收到成功响应后检查该数组。若字段缺失，服务端可能已经修改了编辑态资源，SDK 会先标记待发版，再以错误退出。标准同步脚本随之停止。关闭开关重试并成功同步后，后续发版流程会根据该标记创建新资源版本。服务端契约见 [blueking-apigateway#3757](https://github.com/TencentBlueKing/blueking-apigateway/pull/3757)。
+
+开启前请核对以下影响。
+
+- **资源身份与已有授权。** 导入时，`operationId` 中的连字符会转成下划线，例如 `sync-orders` 会转成资源名 `sync_orders`。同名只用于查找候选资源，需确认新旧操作的业务含义和授权范围一致。资源级应用授权按资源 ID 查询，复用 ID 后，已有且有效的授权会延续到新操作。若业务含义或授权范围改变，沿用授权可能超出原来的授权意图，应创建新资源并重新授权。
+- **路由归属与冲突。** 服务端先做整批精确匹配，再尝试按名称匹配。若新 `method + path` 已属于资源 B，而导入名称对应资源 A，或同批另一条记录已精确匹配 A，服务端会在写入前拒绝整批请求，即使同时使用 `--delete`。迁移冲突检查还考虑等价路径模板和 `ANY`。涉及环境变量渲染或子路径匹配时，需在目标环境核对实际路由是否重叠。
+- **调用契约与后端配置。** 导入先更新编辑态资源。新版本发布后，目标环境中已有的路由 ID 保持不变，调用方需要使用新的请求方法和路径。普通资源显式配置 `backend.method` 和 `backend.path` 时，网关使用配置中的值。省略整个 `backend` 时，后端请求默认采用新的前端方法和路径。发布前应核对调用方和后端配置。
+
 ## 支持的 Django Command 列表
 
 ```bash
